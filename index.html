@@ -25,6 +25,7 @@
 <br><br>
 <button id="comparar">Comparar</button>
 <div id="resultado"></div>
+<div id="mensajePais"></div>
 <div id="mensajeGrafico"></div>
 <canvas id="grafico" width="800" height="400"></canvas>
 <canvas id="graficoPM10" width="800" height="400"></canvas>
@@ -228,7 +229,16 @@
   }
 
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
-  document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
+  document.getElementById("pais2").addEventListener("change", () => {
+    const mensajePais = document.getElementById("mensajePais");
+    if (document.getElementById("pais2").value !== "" && document.getElementById("pais2").value === document.getElementById("pais1").value) {
+      mensajePais.textContent = "Selecciona un país distinto al País 1";
+      document.getElementById("estacion2").innerHTML = '<option value="">Primero selecciona un país</option>';
+      return;
+    }
+    mensajePais.textContent = "";
+    cargarEstaciones("pais2", "estacion2");
+  });
 
   document.getElementById("comparar").addEventListener("click", async () => {
     const resultado = document.getElementById("resultado");
