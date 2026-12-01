@@ -1,3 +1,5 @@
+Bien, Matías: un gráfico de líneas. Te dejo el index.html completo. Ahora, al hacer clic en Comparar, además del resumen dibuja un gráfico de PM2.5 de los últimos 7 días, con una línea por estación. Usa una librería de gráficos que se carga desde internet (Chart.js).
+
 <h1>Comparador de calidad del aire</h1>
 
 <label for="pais1">País 1</label>
@@ -25,8 +27,13 @@
 <br><br>
 <button id="comparar">Comparar</button>
 <div id="resultado"></div>
+<div id="mensajeGrafico"></div>
+<canvas id="grafico" width="800" height="400"></canvas>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+  let grafico = null;
+
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
     const datos = await respuesta.json();
@@ -77,6 +84,23 @@
     }
   }
 
+  async function historialPM25(idEstacion) {
+    try {
+      const rs = await fetch("/.netlify/functions/sensores?estacion=" + idEstacion);
+      const sensores = (await rs.json()).results;
+      const sensor = sensores.find(s => s.name === "pm25" || s.parameter?.name === "pm25");
+      if (!sensor) return [];
+      const rh = await fetch("/.netlify/functions/historial?sensor=" + sensor.id);
+      const datos = (await rh.json()).results;
+      return datos.map(d => ({
+        hora: d.period?.datetimeFrom?.utc,
+        valor: d.value
+      })).filter(d => d.hora);
+    } catch (e) {
+      return [];
+    }
+  }
+
   async function temperaturaDe(opcion) {
     const lat = opcion.dataset.lat;
     const lon = opcion.dataset.lon;
@@ -104,6 +128,52 @@
     return `<p><b>${opcion.text}</b><br>${aire}<br>${temp}</p>`;
   }
 
+  function nombreDe(idEstacion) {
+    const selector = document.getElementById(idEstacion);
+    return selector.options[selector.selectedIndex].text;
+  }
+
+  async function dibujarGrafico() {
+    const mensaje = document.getElementById("mensajeGrafico");
+    mensaje.textContent = "";
+    const id1 = document.getElementById("estacion1").value;
+    const id2 = document.getElementById("estacion2").value;
+    if (!id1 || !id2) return;
+    const h1 = await historialPM25(id1);
+    const h2 = await historialPM25(id2);
+    const nombre1 = nombreDe("estacion1");
+    const nombre2 = nombreDe("estacion2");
+    if (h1.length === 0) mensaje.textContent += `${nombre1}: Sin datos disponibles de PM2.5 en los últimos 7 días. `;
+    if (h2.length === 0) mensaje.textContent += `${nombre2}: Sin datos disponibles de PM2.5 en los últimos 7 días.`;
+    if (grafico) grafico.destroy();
+    grafico = new Chart(document.getElementById("grafico"), {
+      type: "line",
+      data: {
+        datasets: [
+          {
+            label: nombre1,
+            data: h1.map(d => ({ x: d.hora, y: d.valor })),
+            borderColor: "blue",
+            borderDash: []
+          },
+          {
+            label: nombre2,
+            data: h2.map(d => ({ x: d.hora, y: d.valor })),
+            borderColor: "red",
+            borderDash: [6, 6]
+          }
+        ]
+      },
+      options: {
+        parsing: false,
+        scales: {
+          x: { type: "category", labels: [...new Set([...h1, ...h2].map(d => d.hora))].sort() },
+          y: { title: { display: true, text: "PM2.5 (µg/m³)" } }
+        }
+      }
+    });
+  }
+
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
   document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
 
@@ -113,7 +183,7 @@
     const r1 = await resumenDe("estacion1");
     const r2 = await resumenDe("estacion2");
     resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
+    await dibujarGrafico();
   });
 
   cargarPaises();
-</script>
