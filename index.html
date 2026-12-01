@@ -28,6 +28,7 @@
 <div id="mensajeGrafico"></div>
 <canvas id="grafico" width="800" height="400"></canvas>
 <canvas id="graficoPM10" width="800" height="400"></canvas>
+<canvas id="graficoTemp" width="800" height="400"></canvas>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -100,6 +101,25 @@
     }
   }
 
+  async function historialTemp(idEstacion) {
+    const selector = document.getElementById(idEstacion);
+    const opcion = selector.options[selector.selectedIndex];
+    const lat = opcion.dataset.lat;
+    const lon = opcion.dataset.lon;
+    if (!lat || !lon) return [];
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&past_days=7&forecast_days=0&timezone=GMT`;
+    try {
+      const respuesta = await fetch(url);
+      const datos = await respuesta.json();
+      return datos.hourly.time.map((t, i) => ({
+        hora: t,
+        valor: datos.hourly.temperature_2m[i]
+      })).filter(d => d.valor !== null);
+    } catch (e) {
+      return [];
+    }
+  }
+
   async function temperaturaDe(opcion) {
     const lat = opcion.dataset.lat;
     const lon = opcion.dataset.lon;
@@ -132,16 +152,9 @@
     return selector.options[selector.selectedIndex].text;
   }
 
-  async function dibujar(idCanvas, parametro, titulo, mensaje) {
-    const id1 = document.getElementById("estacion1").value;
-    const id2 = document.getElementById("estacion2").value;
-    if (!id1 || !id2) return;
-    const h1 = await historial(id1, parametro);
-    const h2 = await historial(id2, parametro);
+  function crearGrafico(idCanvas, h1, h2, titulo, unidad) {
     const nombre1 = nombreDe("estacion1");
     const nombre2 = nombreDe("estacion2");
-    if (h1.length === 0) mensaje.textContent += `${nombre1}: Sin datos disponibles de ${titulo} en los últimos 7 días. `;
-    if (h2.length === 0) mensaje.textContent += `${nombre2}: Sin datos disponibles de ${titulo} en los últimos 7 días. `;
     if (graficos[idCanvas]) graficos[idCanvas].destroy();
     graficos[idCanvas] = new Chart(document.getElementById(idCanvas), {
       type: "line",
@@ -165,10 +178,34 @@
         parsing: false,
         scales: {
           x: { type: "category", labels: [...new Set([...h1, ...h2].map(d => d.hora))].sort() },
-          y: { title: { display: true, text: titulo + " (µg/m³)" } }
+          y: { title: { display: true, text: titulo + " (" + unidad + ")" } }
         }
       }
     });
+  }
+
+  async function dibujar(idCanvas, parametro, titulo, mensaje) {
+    const id1 = document.getElementById("estacion1").value;
+    const id2 = document.getElementById("estacion2").value;
+    if (!id1 || !id2) return;
+    const h1 = await historial(id1, parametro);
+    const h2 = await historial(id2, parametro);
+    const nombre1 = nombreDe("estacion1");
+    const nombre2 = nombreDe("estacion2");
+    if (h1.length === 0) mensaje.textContent += `${nombre1}: Sin datos disponibles de ${titulo} en los últimos 7 días. `;
+    if (h2.length === 0) mensaje.textContent += `${nombre2}: Sin datos disponibles de ${titulo} en los últimos 7 días. `;
+    crearGrafico(idCanvas, h1, h2, titulo, "µg/m³");
+  }
+
+  async function dibujarTemp(mensaje) {
+    const id1 = document.getElementById("estacion1").value;
+    const id2 = document.getElementById("estacion2").value;
+    if (!id1 || !id2) return;
+    const h1 = await historialTemp("estacion1");
+    const h2 = await historialTemp("estacion2");
+    if (h1.length === 0) mensaje.textContent += `${nombreDe("estacion1")}: No se pudo obtener la información de temperatura. `;
+    if (h2.length === 0) mensaje.textContent += `${nombreDe("estacion2")}: No se pudo obtener la información de temperatura. `;
+    crearGrafico("graficoTemp", h1, h2, "Temperatura", "°C");
   }
 
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
@@ -184,9 +221,8 @@
     resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
     await dibujar("grafico", "pm25", "PM2.5", mensaje);
     await dibujar("graficoPM10", "pm10", "PM10", mensaje);
+    await dibujarTemp(mensaje);
   });
 
-  cargarPaises();
-</script>
   cargarPaises();
 </script>
