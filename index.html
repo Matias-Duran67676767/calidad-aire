@@ -37,6 +37,7 @@
   let graficos = {};
   let ultimoResumen = "";
   const MENSAJE_429 = "Se ha alcanzado el límite de consultas de OpenAQ. Por favor, espera antes de volver a comparar.";
+  const MENSAJE_FALLA = "No se pudieron obtener las mediciones de calidad del aire. El servicio OpenAQ no está respondiendo correctamente. Puedes volver a intentarlo más tarde.";
 
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
@@ -78,9 +79,12 @@
   async function particulasDe(idEstacion) {
     try {
       const rs = await fetch("/.netlify/functions/sensores?estacion=" + idEstacion);
+      if (rs.status === 429) return { limite: true };
+      if (rs.status >= 500) return { falla: true };
       const sensores = (await rs.json()).results;
       const rm = await fetch("/.netlify/functions/mediciones?estacion=" + idEstacion);
       if (rm.status === 429) return { limite: true };
+      if (rm.status >= 500) return { falla: true };
       const medidas = (await rm.json()).results;
       const valorDe = (nombre) => {
         const sensor = sensores.find(s => s.name === nombre || s.parameter?.name === nombre);
@@ -92,7 +96,7 @@
       };
       return `PM2.5: ${valorDe("pm25")} | PM10: ${valorDe("pm10")}`;
     } catch (e) {
-      return "No se pudieron obtener las mediciones de calidad del aire.";
+      return { falla: true };
     }
   }
 
@@ -155,7 +159,7 @@
     const opcion = selector.options[selector.selectedIndex];
     if (!opcion.value) return "<p>Selecciona una estación</p>";
     const aire = await particulasDe(opcion.value);
-    if (aire.limite) return aire;
+    if (aire.limite || aire.falla) return aire;
     const temp = await temperaturaDe(opcion);
     return `<p><b>${opcion.text}</b><br>${aire}<br>${temp}</p>`;
   }
@@ -264,6 +268,11 @@
         : "<p>" + MENSAJE_429 + "</p>";
       return;
     }
+    if (r1.falla || r2.falla) {
+      resultado.innerHTML = "<p>" + MENSAJE_FALLA + "</p><button id='reintentar'>Reintentar consulta</button>";
+      document.getElementById("reintentar").addEventListener("click", () => document.getElementById("comparar").click());
+      return;
+    }
     resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
     ultimoResumen = resultado.innerHTML;
     const id1 = document.getElementById("estacion1").value;
@@ -288,5 +297,7 @@
       "</table>";
   });
 
+  cargarPaises();
+</script>
   cargarPaises();
 </script>
