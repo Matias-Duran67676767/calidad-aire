@@ -5,6 +5,9 @@
   <option value="">Cargando países...</option>
 </select>
 <br>
+<label for="buscar1">Buscar estación 1</label>
+<input type="text" id="buscar1" placeholder="Escribe el nombre">
+<br>
 <label for="estacion1">Estación 1</label>
 <select id="estacion1">
   <option value="">Primero selecciona un país</option>
@@ -16,6 +19,9 @@
 <select id="pais2">
   <option value="">Cargando países...</option>
 </select>
+<br>
+<label for="buscar2">Buscar estación 2</label>
+<input type="text" id="buscar2" placeholder="Escribe el nombre">
 <br>
 <label for="estacion2">Estación 2</label>
 <select id="estacion2">
@@ -36,6 +42,7 @@
 <script>
   let graficos = {};
   let ultimoResumen = "";
+  let listaEstaciones = {};
   const MENSAJE_429 = "Se ha alcanzado el límite de consultas de OpenAQ. Por favor, espera antes de volver a comparar.";
   const MENSAJE_FALLA = "No se pudieron obtener las mediciones de calidad del aire. El servicio OpenAQ no está respondiendo correctamente. Puedes volver a intentarlo más tarde.";
 
@@ -51,8 +58,25 @@
     }
   }
 
-  async function cargarEstaciones(idPais, idEstacion) {
+  function mostrarEstaciones(idEstacion, filtro) {
     const selector = document.getElementById(idEstacion);
+    const todas = listaEstaciones[idEstacion] || [];
+    const texto = filtro.trim().toLowerCase();
+    const coinciden = todas.filter(e => e.texto.toLowerCase().includes(texto));
+    if (coinciden.length === 0) {
+      selector.innerHTML = '<option value="">No se encontraron estaciones con ese nombre</option>';
+      return;
+    }
+    selector.innerHTML = '<option value="">Selecciona una estación</option>';
+    for (const e of coinciden) {
+      selector.innerHTML += `<option value="${e.id}" data-lat="${e.lat}" data-lon="${e.lon}">${e.texto}</option>`;
+    }
+  }
+
+  async function cargarEstaciones(idPais, idEstacion, idBuscar) {
+    const selector = document.getElementById(idEstacion);
+    document.getElementById(idBuscar).value = "";
+    listaEstaciones[idEstacion] = [];
     const paisId = document.getElementById(idPais).value;
     if (!paisId) {
       selector.innerHTML = '<option value="">Primero selecciona un país</option>';
@@ -65,15 +89,14 @@
       selector.innerHTML = '<option value="">Sin estaciones disponibles</option>';
       return;
     }
-    selector.innerHTML = '<option value="">Selecciona una estación</option>';
-    for (const est of datos.results) {
+    listaEstaciones[idEstacion] = datos.results.map(est => {
       const lat = est.coordinates?.latitude;
       const lon = est.coordinates?.longitude;
       const ciudad = est.locality || "Localidad no disponible";
       const coords = (lat !== undefined && lon !== undefined) ? `(${lat}, ${lon})` : "(sin coordenadas)";
-      const texto = `${est.name} – ${ciudad} ${coords}`;
-      selector.innerHTML += `<option value="${est.id}" data-lat="${lat ?? ''}" data-lon="${lon ?? ''}">${texto}</option>`;
-    }
+      return { id: est.id, lat: lat ?? "", lon: lon ?? "", texto: `${est.name} – ${ciudad} ${coords}` };
+    });
+    mostrarEstaciones(idEstacion, "");
   }
 
   async function particulasDe(idEstacion) {
@@ -243,7 +266,7 @@
     return filas;
   }
 
-  document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
+  document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1", "buscar1"));
   document.getElementById("pais2").addEventListener("change", () => {
     const mensajePais = document.getElementById("mensajePais");
     if (document.getElementById("pais2").value !== "" && document.getElementById("pais2").value === document.getElementById("pais1").value) {
@@ -252,8 +275,10 @@
       return;
     }
     mensajePais.textContent = "";
-    cargarEstaciones("pais2", "estacion2");
+    cargarEstaciones("pais2", "estacion2", "buscar2");
   });
+  document.getElementById("buscar1").addEventListener("input", (e) => mostrarEstaciones("estacion1", e.target.value));
+  document.getElementById("buscar2").addEventListener("input", (e) => mostrarEstaciones("estacion2", e.target.value));
 
   document.getElementById("comparar").addEventListener("click", async () => {
     const resultado = document.getElementById("resultado");
@@ -297,7 +322,5 @@
       "</table>";
   });
 
-  cargarPaises();
-</script>
   cargarPaises();
 </script>
