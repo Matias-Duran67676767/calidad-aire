@@ -22,6 +22,10 @@
   <option value="">Primero selecciona un país</option>
 </select>
 
+<br><br>
+<button id="comparar">Comparar</button>
+<div id="resultado"></div>
+
 <script>
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
@@ -55,8 +59,40 @@
     }
   }
 
+  async function temperaturaDe(idEstacion) {
+    const selector = document.getElementById(idEstacion);
+    const opcion = selector.options[selector.selectedIndex];
+    const nombre = opcion.text;
+    const lat = opcion.dataset.lat;
+    const lon = opcion.dataset.lon;
+    if (!opcion.value) {
+      return `${nombre}: selecciona una estación`;
+    }
+    if (!lat || !lon) {
+      return `${nombre}: No disponible: la estación no tiene coordenadas geográficas`;
+    }
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&past_days=7&forecast_days=0&timezone=GMT`;
+    try {
+      const respuesta = await fetch(url);
+      const datos = await respuesta.json();
+      const temps = datos.hourly.temperature_2m.filter(t => t !== null);
+      const promedio = temps.reduce((a, b) => a + b, 0) / temps.length;
+      return `${nombre}: temperatura promedio de los últimos 7 días ${promedio.toFixed(1)} °C`;
+    } catch (e) {
+      return `${nombre}: No se pudo obtener la información de temperatura.`;
+    }
+  }
+
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
   document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
+
+  document.getElementById("comparar").addEventListener("click", async () => {
+    const resultado = document.getElementById("resultado");
+    resultado.textContent = "Cargando datos, por favor espera";
+    const t1 = await temperaturaDe("estacion1");
+    const t2 = await temperaturaDe("estacion2");
+    resultado.innerHTML = `<p>${t1}</p><p>${t2}</p><p>Fuente: Open-Meteo</p>`;
+  });
 
   cargarPaises();
 </script>
