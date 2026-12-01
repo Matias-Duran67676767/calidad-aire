@@ -63,4 +63,11 @@
   document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
 
   cargarPaises();
+async function probarOpenMeteo() {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=-33.45&longitude=-70.66&hourly=temperature_2m&past_days=7&forecast_days=0&timezone=GMT";
+  const respuesta = await fetch(url);
+  const datos = await respuesta.json();
+  console.log(datos);
+}
+probarOpenMeteo();
 </script>
