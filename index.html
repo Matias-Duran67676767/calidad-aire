@@ -78,7 +78,9 @@
         const sensor = sensores.find(s => s.name === nombre || s.parameter?.name === nombre);
         if (!sensor) return "Sin datos disponibles";
         const medida = medidas.find(m => m.sensorsId === sensor.id);
-        return medida ? medida.value + " µg/m³" : "Sin datos disponibles";
+        if (!medida) return "Sin datos disponibles";
+        const fecha = (medida.datetime?.utc || sensor.datetimeLast?.utc || sensor.dateTimeLast?.utc || "").substring(0, 10);
+        return medida.value + " µg/m³" + (fecha ? " (" + fecha + ")" : "");
       };
       return `PM2.5: ${valorDe("pm25")} | PM10: ${valorDe("pm10")}`;
     } catch (e) {
