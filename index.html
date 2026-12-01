@@ -29,6 +29,7 @@
 <canvas id="grafico" width="800" height="400"></canvas>
 <canvas id="graficoPM10" width="800" height="400"></canvas>
 <canvas id="graficoTemp" width="800" height="400"></canvas>
+<div id="tabla"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -184,12 +185,7 @@
     });
   }
 
-  async function dibujar(idCanvas, parametro, titulo, mensaje) {
-    const id1 = document.getElementById("estacion1").value;
-    const id2 = document.getElementById("estacion2").value;
-    if (!id1 || !id2) return;
-    const h1 = await historial(id1, parametro);
-    const h2 = await historial(id2, parametro);
+  async function dibujar(idCanvas, parametro, titulo, mensaje, h1, h2) {
     const nombre1 = nombreDe("estacion1");
     const nombre2 = nombreDe("estacion2");
     if (h1.length === 0) mensaje.textContent += `${nombre1}: Sin datos disponibles de ${titulo} en los últimos 7 días. `;
@@ -197,15 +193,38 @@
     crearGrafico(idCanvas, h1, h2, titulo, "µg/m³");
   }
 
-  async function dibujarTemp(mensaje) {
-    const id1 = document.getElementById("estacion1").value;
-    const id2 = document.getElementById("estacion2").value;
-    if (!id1 || !id2) return;
-    const h1 = await historialTemp("estacion1");
-    const h2 = await historialTemp("estacion2");
-    if (h1.length === 0) mensaje.textContent += `${nombreDe("estacion1")}: No se pudo obtener la información de temperatura. `;
-    if (h2.length === 0) mensaje.textContent += `${nombreDe("estacion2")}: No se pudo obtener la información de temperatura. `;
-    crearGrafico("graficoTemp", h1, h2, "Temperatura", "°C");
+  function promedioPorDia(lista) {
+    const dias = {};
+    for (const d of lista) {
+      const dia = d.hora.substring(0, 10);
+      if (!dias[dia]) dias[dia] = [];
+      dias[dia].push(d.valor);
+    }
+    const resultado = {};
+    for (const dia in dias) {
+      resultado[dia] = dias[dia].reduce((a, b) => a + b, 0) / dias[dia].length;
+    }
+    return resultado;
+  }
+
+  function celda(valor) {
+    return valor === undefined ? "Sin datos disponibles" : valor.toFixed(1);
+  }
+
+  function filasDe(idPais, idEstacion, pm25, pm10, temp) {
+    const pais = document.getElementById(idPais);
+    const nombrePais = pais.options[pais.selectedIndex].text;
+    const estacion = nombreDe(idEstacion);
+    const a = promedioPorDia(pm25);
+    const b = promedioPorDia(pm10);
+    const c = promedioPorDia(temp);
+    const hoy = new Date();
+    let filas = "";
+    for (let i = 7; i >= 1; i--) {
+      const dia = new Date(hoy.getTime() - i * 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+      filas += `<tr><td>${nombrePais}</td><td>${estacion}</td><td>${dia}</td><td>${celda(a[dia])}</td><td>${celda(b[dia])}</td><td>${celda(c[dia])}</td></tr>`;
+    }
+    return filas;
   }
 
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
@@ -219,9 +238,26 @@
     const r1 = await resumenDe("estacion1");
     const r2 = await resumenDe("estacion2");
     resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
-    await dibujar("grafico", "pm25", "PM2.5", mensaje);
-    await dibujar("graficoPM10", "pm10", "PM10", mensaje);
-    await dibujarTemp(mensaje);
+    const id1 = document.getElementById("estacion1").value;
+    const id2 = document.getElementById("estacion2").value;
+    if (!id1 || !id2) return;
+    const p25a = await historial(id1, "pm25");
+    const p25b = await historial(id2, "pm25");
+    const p10a = await historial(id1, "pm10");
+    const p10b = await historial(id2, "pm10");
+    const ta = await historialTemp("estacion1");
+    const tb = await historialTemp("estacion2");
+    dibujar("grafico", "pm25", "PM2.5", mensaje, p25a, p25b);
+    dibujar("graficoPM10", "pm10", "PM10", mensaje, p10a, p10b);
+    if (ta.length === 0) mensaje.textContent += `${nombreDe("estacion1")}: No se pudo obtener la información de temperatura. `;
+    if (tb.length === 0) mensaje.textContent += `${nombreDe("estacion2")}: No se pudo obtener la información de temperatura. `;
+    crearGrafico("graficoTemp", ta, tb, "Temperatura", "°C");
+    document.getElementById("tabla").innerHTML =
+      "<h3>Promedio diario (últimos 7 días)</h3>" +
+      "<table border='1' cellpadding='4'><tr><th>País</th><th>Estación</th><th>Fecha</th><th>PM2.5 µg/m³</th><th>PM10 µg/m³</th><th>Temperatura (°C)</th></tr>" +
+      filasDe("pais1", "estacion1", p25a, p10a, ta) +
+      filasDe("pais2", "estacion2", p25b, p10b, tb) +
+      "</table>";
   });
 
   cargarPaises();
