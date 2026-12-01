@@ -64,7 +64,12 @@
     }
     selector.innerHTML = '<option value="">Selecciona una estación</option>';
     for (const est of datos.results) {
-      selector.innerHTML += `<option value="${est.id}" data-lat="${est.coordinates?.latitude ?? ''}" data-lon="${est.coordinates?.longitude ?? ''}">${est.name}</option>`;
+      const lat = est.coordinates?.latitude;
+      const lon = est.coordinates?.longitude;
+      const ciudad = est.locality || "Localidad no disponible";
+      const coords = (lat !== undefined && lon !== undefined) ? `(${lat}, ${lon})` : "(sin coordenadas)";
+      const texto = `${est.name} – ${ciudad} ${coords}`;
+      selector.innerHTML += `<option value="${est.id}" data-lat="${lat ?? ''}" data-lon="${lon ?? ''}">${texto}</option>`;
     }
   }
 
