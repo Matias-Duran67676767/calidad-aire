@@ -35,6 +35,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   let graficos = {};
+  let ultimoResumen = "";
+  const MENSAJE_429 = "Se ha alcanzado el límite de consultas de OpenAQ. Por favor, espera antes de volver a comparar.";
 
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
@@ -78,6 +80,7 @@
       const rs = await fetch("/.netlify/functions/sensores?estacion=" + idEstacion);
       const sensores = (await rs.json()).results;
       const rm = await fetch("/.netlify/functions/mediciones?estacion=" + idEstacion);
+      if (rm.status === 429) return { limite: true };
       const medidas = (await rm.json()).results;
       const valorDe = (nombre) => {
         const sensor = sensores.find(s => s.name === nombre || s.parameter?.name === nombre);
@@ -152,6 +155,7 @@
     const opcion = selector.options[selector.selectedIndex];
     if (!opcion.value) return "<p>Selecciona una estación</p>";
     const aire = await particulasDe(opcion.value);
+    if (aire.limite) return aire;
     const temp = await temperaturaDe(opcion);
     return `<p><b>${opcion.text}</b><br>${aire}<br>${temp}</p>`;
   }
@@ -254,7 +258,14 @@
     resultado.textContent = "Cargando datos, por favor espera";
     const r1 = await resumenDe("estacion1");
     const r2 = await resumenDe("estacion2");
+    if (r1.limite || r2.limite) {
+      resultado.innerHTML = ultimoResumen
+        ? ultimoResumen + "<p>" + MENSAJE_429 + " Tus datos anteriores siguen disponibles.</p>"
+        : "<p>" + MENSAJE_429 + "</p>";
+      return;
+    }
     resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
+    ultimoResumen = resultado.innerHTML;
     const id1 = document.getElementById("estacion1").value;
     const id2 = document.getElementById("estacion2").value;
     if (!id1 || !id2) return;
