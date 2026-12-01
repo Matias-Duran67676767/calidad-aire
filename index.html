@@ -1,3 +1,5 @@
+Dale, Matías. Aquí va el index.html completo, con las dos líneas de diagnóstico ya puestas. Es el mismo código de antes, sin otros cambios.
+
 <h1>Comparador de calidad del aire</h1>
 
 <label for="pais1">País 1</label>
@@ -87,14 +89,17 @@
       const rs = await fetch("/.netlify/functions/sensores?estacion=" + idEstacion);
       const sensores = (await rs.json()).results;
       const sensor = sensores.find(s => s.name === "pm25" || s.parameter?.name === "pm25");
+      console.log("Sensor PM2.5:", sensor);
       if (!sensor) return [];
       const rh = await fetch("/.netlify/functions/historial?sensor=" + sensor.id);
       const datos = (await rh.json()).results;
+      console.log("Historial:", datos);
       return datos.map(d => ({
         hora: d.period?.datetimeFrom?.utc,
         valor: d.value
       })).filter(d => d.hora);
     } catch (e) {
+      console.log("Error en historialPM25:", e);
       return [];
     }
   }
