@@ -1,16 +1,25 @@
 <h1>Comparador de calidad del aire</h1>
+
 <label for="pais1">País 1</label>
 <select id="pais1">
   <option value="">Cargando países...</option>
 </select>
+
+<label for="pais2">País 2</label>
+<select id="pais2">
+  <option value="">Cargando países...</option>
+</select>
+
 <script>
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
     const datos = await respuesta.json();
-    const selector = document.getElementById("pais1");
-    selector.innerHTML = '<option value="">Selecciona un país</option>';
-    for (const pais of datos.results) {
-      selector.innerHTML += `<option value="${pais.id}">${pais.name}</option>`;
+    for (const id of ["pais1", "pais2"]) {
+      const selector = document.getElementById(id);
+      selector.innerHTML = '<option value="">Selecciona un país</option>';
+      for (const pais of datos.results) {
+        selector.innerHTML += `<option value="${pais.id}">${pais.name}</option>`;
+      }
     }
   }
   cargarPaises();
