@@ -3,7 +3,7 @@ exports.handler = async (event) => {
   const pais = event.queryStringParameters.pais;
 
   const respuesta = await fetch(
-    `https://api.openaq.org/v3/locations?countries_id=${pais}&limit=100`,
+    `https://api.openaq.org/v3/locations?countries_id=${pais}&limit=1000`,
     { headers: { "X-API-Key": clave } }
   );
 
