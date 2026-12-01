@@ -45,17 +45,13 @@
     selector.innerHTML = '<option value="">Cargando estaciones...</option>';
     const respuesta = await fetch("/.netlify/functions/estaciones?pais=" + paisId);
     const datos = await respuesta.json();
- if (datos.results.length === 0) {
+    if (datos.results.length === 0) {
       selector.innerHTML = '<option value="">Sin estaciones disponibles</option>';
       return;
     }
     selector.innerHTML = '<option value="">Selecciona una estación</option>';
     for (const est of datos.results) {
-      selector.innerHTML += `<option value="${est.id}">${est.name}</option>`;
-    }
-    selector.innerHTML = '<option value="">Selecciona una estación</option>';
-    for (const est of datos.results) {
-      selector.innerHTML += `<option value="${est.id}">${est.name}</option>`;
+      selector.innerHTML += `<option value="${est.id}" data-lat="${est.coordinates?.latitude ?? ''}" data-lon="${est.coordinates?.longitude ?? ''}">${est.name}</option>`;
     }
   }
 
@@ -63,11 +59,4 @@
   document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
 
   cargarPaises();
-async function probarOpenMeteo() {
-  const url = "https://api.open-meteo.com/v1/forecast?latitude=-33.45&longitude=-70.66&hourly=temperature_2m&past_days=7&forecast_days=0&timezone=GMT";
-  const respuesta = await fetch(url);
-  const datos = await respuesta.json();
-  console.log(datos);
-}
-probarOpenMeteo();
 </script>
