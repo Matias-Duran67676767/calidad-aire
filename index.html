@@ -4,10 +4,22 @@
 <select id="pais1">
   <option value="">Cargando países...</option>
 </select>
+<br>
+<label for="estacion1">Estación 1</label>
+<select id="estacion1">
+  <option value="">Primero selecciona un país</option>
+</select>
+
+<br><br>
 
 <label for="pais2">País 2</label>
 <select id="pais2">
   <option value="">Cargando países...</option>
+</select>
+<br>
+<label for="estacion2">Estación 2</label>
+<select id="estacion2">
+  <option value="">Primero selecciona un país</option>
 </select>
 
 <script>
@@ -22,5 +34,25 @@
       }
     }
   }
+
+  async function cargarEstaciones(idPais, idEstacion) {
+    const selector = document.getElementById(idEstacion);
+    const paisId = document.getElementById(idPais).value;
+    if (!paisId) {
+      selector.innerHTML = '<option value="">Primero selecciona un país</option>';
+      return;
+    }
+    selector.innerHTML = '<option value="">Cargando estaciones...</option>';
+    const respuesta = await fetch("/.netlify/functions/estaciones?pais=" + paisId);
+    const datos = await respuesta.json();
+    selector.innerHTML = '<option value="">Selecciona una estación</option>';
+    for (const est of datos.results) {
+      selector.innerHTML += `<option value="${est.id}">${est.name}</option>`;
+    }
+  }
+
+  document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
+  document.getElementById("pais2").addEventListener("change", () => cargarEstaciones("pais2", "estacion2"));
+
   cargarPaises();
 </script>
