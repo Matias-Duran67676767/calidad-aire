@@ -59,17 +59,29 @@
     }
   }
 
-  async function temperaturaDe(idEstacion) {
-    const selector = document.getElementById(idEstacion);
-    const opcion = selector.options[selector.selectedIndex];
-    const nombre = opcion.text;
+  async function particulasDe(idEstacion) {
+    try {
+      const rs = await fetch("/.netlify/functions/sensores?estacion=" + idEstacion);
+      const sensores = (await rs.json()).results;
+      const rm = await fetch("/.netlify/functions/mediciones?estacion=" + idEstacion);
+      const medidas = (await rm.json()).results;
+      const valorDe = (nombre) => {
+        const sensor = sensores.find(s => s.name === nombre || s.parameter?.name === nombre);
+        if (!sensor) return "Sin datos disponibles";
+        const medida = medidas.find(m => m.sensorsId === sensor.id);
+        return medida ? medida.value + " µg/m³" : "Sin datos disponibles";
+      };
+      return `PM2.5: ${valorDe("pm25")} | PM10: ${valorDe("pm10")}`;
+    } catch (e) {
+      return "No se pudieron obtener las mediciones de calidad del aire.";
+    }
+  }
+
+  async function temperaturaDe(opcion) {
     const lat = opcion.dataset.lat;
     const lon = opcion.dataset.lon;
-    if (!opcion.value) {
-      return `${nombre}: selecciona una estación`;
-    }
     if (!lat || !lon) {
-      return `${nombre}: No disponible: la estación no tiene coordenadas geográficas`;
+      return "No disponible: la estación no tiene coordenadas geográficas";
     }
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&past_days=7&forecast_days=0&timezone=GMT`;
     try {
@@ -77,10 +89,19 @@
       const datos = await respuesta.json();
       const temps = datos.hourly.temperature_2m.filter(t => t !== null);
       const promedio = temps.reduce((a, b) => a + b, 0) / temps.length;
-      return `${nombre}: temperatura promedio de los últimos 7 días ${promedio.toFixed(1)} °C`;
+      return `temperatura promedio de 7 días ${promedio.toFixed(1)} °C`;
     } catch (e) {
-      return `${nombre}: No se pudo obtener la información de temperatura.`;
+      return "No se pudo obtener la información de temperatura.";
     }
+  }
+
+  async function resumenDe(idEstacion) {
+    const selector = document.getElementById(idEstacion);
+    const opcion = selector.options[selector.selectedIndex];
+    if (!opcion.value) return "<p>Selecciona una estación</p>";
+    const aire = await particulasDe(opcion.value);
+    const temp = await temperaturaDe(opcion);
+    return `<p><b>${opcion.text}</b><br>${aire}<br>${temp}</p>`;
   }
 
   document.getElementById("pais1").addEventListener("change", () => cargarEstaciones("pais1", "estacion1"));
@@ -89,9 +110,9 @@
   document.getElementById("comparar").addEventListener("click", async () => {
     const resultado = document.getElementById("resultado");
     resultado.textContent = "Cargando datos, por favor espera";
-    const t1 = await temperaturaDe("estacion1");
-    const t2 = await temperaturaDe("estacion2");
-    resultado.innerHTML = `<p>${t1}</p><p>${t2}</p><p>Fuente: Open-Meteo</p>`;
+    const r1 = await resumenDe("estacion1");
+    const r2 = await resumenDe("estacion2");
+    resultado.innerHTML = r1 + r2 + "<p>Fuentes: OpenAQ y Open-Meteo</p>";
   });
 
   cargarPaises();
