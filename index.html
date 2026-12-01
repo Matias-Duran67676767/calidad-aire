@@ -32,6 +32,7 @@
 <button id="comparar">Comparar</button>
 <div id="resultado"></div>
 <div id="mensajePais"></div>
+<div id="mensajeParcial"></div>
 <div id="mensajeGrafico"></div>
 <canvas id="grafico" width="800" height="400"></canvas>
 <canvas id="graficoPM10" width="800" height="400"></canvas>
@@ -45,6 +46,7 @@
   let listaEstaciones = {};
   const MENSAJE_429 = "Se ha alcanzado el límite de consultas de OpenAQ. Por favor, espera antes de volver a comparar.";
   const MENSAJE_FALLA = "No se pudieron obtener las mediciones de calidad del aire. El servicio OpenAQ no está respondiendo correctamente. Puedes volver a intentarlo más tarde.";
+  const MENSAJE_PARCIAL = "La comparación es parcial. Una o más estaciones no tienen mediciones disponibles de PM2.5 o PM10, o no se pudieron consultar. Se muestran únicamente los resultados de las estaciones con datos disponibles";
 
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
@@ -283,7 +285,9 @@
   document.getElementById("comparar").addEventListener("click", async () => {
     const resultado = document.getElementById("resultado");
     const mensaje = document.getElementById("mensajeGrafico");
+    const parcial = document.getElementById("mensajeParcial");
     mensaje.textContent = "";
+    parcial.textContent = "";
     resultado.textContent = "Cargando datos, por favor espera";
     const r1 = await resumenDe("estacion1");
     const r2 = await resumenDe("estacion2");
@@ -309,6 +313,9 @@
     const p10b = await historial(id2, "pm10");
     const ta = await historialTemp("estacion1");
     const tb = await historialTemp("estacion2");
+    if (p25a.length === 0 || p25b.length === 0 || p10a.length === 0 || p10b.length === 0) {
+      parcial.textContent = MENSAJE_PARCIAL;
+    }
     dibujar("grafico", "pm25", "PM2.5", mensaje, p25a, p25b);
     dibujar("graficoPM10", "pm10", "PM10", mensaje, p10a, p10b);
     if (ta.length === 0) mensaje.textContent += `${nombreDe("estacion1")}: No se pudo obtener la información de temperatura. `;
