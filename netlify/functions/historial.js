@@ -15,4 +15,4 @@ exports.handler = async (event) => {
     statusCode: respuesta.status,
     body: JSON.stringify(datos)
   };
-};
+}; 
