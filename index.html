@@ -7,7 +7,11 @@
   async function cargarPaises() {
     const respuesta = await fetch("/.netlify/functions/paises");
     const datos = await respuesta.json();
-    console.log(datos);
+    const selector = document.getElementById("pais1");
+    selector.innerHTML = '<option value="">Selecciona un país</option>';
+    for (const pais of datos.results) {
+      selector.innerHTML += `<option value="${pais.id}">${pais.name}</option>`;
+    }
   }
   cargarPaises();
 </script>
